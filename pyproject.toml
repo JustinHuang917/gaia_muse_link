@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gaia-muse-link"
+version = "0.1.0"
+description = "Muse tool executor for Gaia channel-server"
+readme = "README.md"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[project.scripts]
+gaia-muse-link = "muse_link.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/JustinHuang917/gaia_muse_link"
+
+[tool.setuptools]
+packages = ["muse_link"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.package-data]
+muse_link = ["schemas/*.json"]

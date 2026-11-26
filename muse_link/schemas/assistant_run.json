@@ -1,0 +1,83 @@
+{
+  "name": "assistant_run",
+  "description": "完成一次明确的通用助理任务。可能使用 Muse 账号级工具，应单独授权。",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "prompt": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32000
+      },
+      "files": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "file_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "file_ref"
+          ],
+          "additionalProperties": false,
+          "x-gaia-file-ref": true,
+          "x-gaia-file-role": "input"
+        },
+        "minItems": 0,
+        "maxItems": 20,
+        "uniqueItems": true
+      }
+    },
+    "required": [
+      "prompt"
+    ],
+    "additionalProperties": false,
+    "$schema": "https://json-schema.org/draft/2020-12/schema"
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "answer": {
+        "type": "string"
+      },
+      "artifacts": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "file_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "file_ref"
+          ],
+          "additionalProperties": false,
+          "x-gaia-file-ref": true,
+          "x-gaia-file-role": "output"
+        },
+        "minItems": 0,
+        "maxItems": 20,
+        "uniqueItems": true
+      },
+      "limitations": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 100
+      }
+    },
+    "required": [
+      "answer",
+      "artifacts",
+      "limitations"
+    ],
+    "additionalProperties": false,
+    "$schema": "https://json-schema.org/draft/2020-12/schema"
+  }
+}

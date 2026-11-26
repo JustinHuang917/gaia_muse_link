@@ -1,0 +1,96 @@
+{
+  "name": "document_create",
+  "description": "生成并验证一个 UTF-8 文本、Markdown、JSON 或 CSV 文件；不生成 PDF/Office。",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "instruction": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32000
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "text",
+          "markdown",
+          "json",
+          "csv"
+        ]
+      },
+      "filename": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[^/\\\\\\r\\n\\x00]+$"
+      },
+      "sources": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "file_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "file_ref"
+          ],
+          "additionalProperties": false,
+          "x-gaia-file-ref": true,
+          "x-gaia-file-role": "input"
+        },
+        "minItems": 0,
+        "maxItems": 20,
+        "uniqueItems": true
+      }
+    },
+    "required": [
+      "instruction",
+      "format",
+      "filename"
+    ],
+    "additionalProperties": false,
+    "$schema": "https://json-schema.org/draft/2020-12/schema"
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "summary": {
+        "type": "string"
+      },
+      "artifact": {
+        "type": "object",
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "file_ref"
+        ],
+        "additionalProperties": false,
+        "x-gaia-file-ref": true,
+        "x-gaia-file-role": "output"
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "text",
+          "markdown",
+          "json",
+          "csv"
+        ]
+      }
+    },
+    "required": [
+      "summary",
+      "artifact",
+      "format"
+    ],
+    "additionalProperties": false,
+    "$schema": "https://json-schema.org/draft/2020-12/schema"
+  }
+}

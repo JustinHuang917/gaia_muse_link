@@ -1,0 +1,119 @@
+{
+  "name": "document_analyze",
+  "description": "分析 UTF-8 TXT/Markdown/JSON/CSV 与有文本层 PDF，逐项引用真实内容；不支持 OCR 或 Office。",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "files": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "file_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "file_ref"
+          ],
+          "additionalProperties": false,
+          "x-gaia-file-ref": true,
+          "x-gaia-file-role": "input"
+        },
+        "minItems": 1,
+        "maxItems": 20,
+        "uniqueItems": true
+      },
+      "question": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 8000
+      }
+    },
+    "required": [
+      "files",
+      "question"
+    ],
+    "additionalProperties": false,
+    "$schema": "https://json-schema.org/draft/2020-12/schema"
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "summary": {
+        "type": "string"
+      },
+      "findings": {
+        "type": "array",
+        "maxItems": 200,
+        "items": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "object",
+              "properties": {
+                "file_ref": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "file_ref"
+              ],
+              "additionalProperties": false,
+              "x-gaia-file-ref": true,
+              "x-gaia-file-role": "input"
+            },
+            "statement": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32000
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32000
+            },
+            "locator": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "section": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                }
+              },
+              "minProperties": 1,
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "file",
+            "statement",
+            "evidence"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "limitations": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 100
+      }
+    },
+    "required": [
+      "summary",
+      "findings",
+      "limitations"
+    ],
+    "additionalProperties": false,
+    "$schema": "https://json-schema.org/draft/2020-12/schema"
+  }
+}
