@@ -64,8 +64,25 @@ def settings(path, replace=False):
         raise ToolError('CONNECTOR_RUNNING', 'Stop Connector before changing configuration') from None
 
 
+FIELD_COMMENTS = {
+    'WS_URL': '同一 channel-server 的独立 v2 WS 地址；不是 AIP。',
+    'HTTP_URL': '同一 channel-server 根地址；文件和配对 API 均由它承接。',
+    'TENANT_ID': 'Admin 绑定的租户 ID，握手严格核对。',
+    'ID': 'Admin 分配的稳定执行节点 ID，不是 agent 名或展示名。',
+    'KIND': 'Admin 批准的节点类型；此客户端要求 muse。',
+    'TOKEN': '敏感：单次兑换的长期节点密钥。不要发到聊天、日志或 Git。',
+    'STATE_DIR': '持久队列/输入输出/claim/outbox；相对本配置目录，禁止随意更换。',
+    'LEASE_SECONDS': 'worker 认领租约，默认 600 秒；建议每 60 秒续租。',
+    'ENABLED_TOOLS': '逗号分隔的已验证工具；默认空。本地启用仍须 Admin 审批目录和授权。',
+}
+
+
 def save(path, temp, updates):
+    existing = dotenv_values(temp, interpolate=False)
     for key, value in updates.items():
+        if 'TOOL_EXECUTOR_' + key not in existing:
+            with temp.open('a') as f:
+                f.write('\n# ' + FIELD_COMMENTS[key] + '\n')
         set_key(str(temp), 'TOOL_EXECUTOR_' + key, str(value), quote_mode='always')
     cfg = Config.load(temp)
     Catalog(cfg.tools)
