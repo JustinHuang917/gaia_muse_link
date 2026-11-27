@@ -6,6 +6,7 @@ import random
 import uuid
 from websockets.asyncio.client import connect
 from .files import Files
+from .network import websocket_options
 
 from .contracts import canonical, ToolError, loads
 from .catalog import Catalog
@@ -238,7 +239,8 @@ class Connector:
             try:
                 async with connect(self.cfg.ws_url, additional_headers={"Authorization": "Bearer " + self.cfg.token},
                                    subprotocols=["gaia.tool-executor.v2"], open_timeout=10, close_timeout=3,
-                                   ping_interval=20, ping_timeout=30, max_size=1 << 20, proxy=None) as ws:
+                                   ping_interval=20, ping_timeout=30, max_size=1 << 20,
+                                   **websocket_options(self.cfg.ws_url)) as ws:
                     await self.session(ws)
             except PermissionError:
                 log.error('executor identity validation failed; stopped')

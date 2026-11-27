@@ -4,7 +4,7 @@ import os
 import mimetypes
 from pathlib import Path
 from urllib.parse import quote
-import requests
+from .network import http_session
 
 MAX_BYTES = 100 << 20
 
@@ -19,8 +19,7 @@ class Files:
         headers = kwargs.pop('headers', {})
         headers.update({'Authorization': 'Bearer ' + self.cfg.token, 'X-Executor-Id': self.cfg.executor,
                         'X-Executor-Epoch': str(self.epoch), 'X-Assignment-Id': job['task']['assignment_id']})
-        with requests.Session() as session:
-            session.trust_env = False
+        with http_session(url) as session:
             r = session.request(method, url, headers=headers, timeout=(10, 120), allow_redirects=False, **kwargs)
         if not 200 <= r.status_code < 300:
             r.close()

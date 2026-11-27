@@ -7,12 +7,12 @@ import tempfile
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
-import requests
 from dotenv import dotenv_values, set_key
 from .config import Config
 from .catalog import Catalog
 from .contracts import ToolError, loads
 from .store import Store
+from .network import http_session, proxy_for
 
 
 def server_url(value):
@@ -116,8 +116,7 @@ def pair(path, server, tenant, executor, code, replace=False):
         if (state.get('identity') and state['identity'] != expected) or (state['jobs'] and not state.get('identity')):
             raise ToolError('IDENTITY_MISMATCH', 'State directory belongs to a different or unknown node')
         try:
-            with requests.Session() as session:
-                session.trust_env = False
+            with http_session(root) as session:
                 with session.post(root + '/api/tool-executors/enroll',
                                   json={'tenant_id': tenant, 'executor_id': executor, 'code': code},
                                   timeout=(10, 20), allow_redirects=False, stream=True) as response:
@@ -154,6 +153,26 @@ def pair(path, server, tenant, executor, code, replace=False):
             raise ToolError('CONFIG_SAVE_FAILED', 'The code may have been consumed; fix local storage and obtain a new Admin code') from None
         return {'paired': True, 'tenant_id': cfg.tenant, 'executor_id': cfg.executor,
                 'tools': list(cfg.tools), 'next': 'enable verified tools, start Connector and approve the catalog in Admin'}
+
+
+def check_network(server):
+    """Probe routing and TLS without a code, identity, or existing configuration."""
+    root = server_url(server)
+    try:
+        with http_session(root) as session:
+            with session.get(root + '/api/tool-executors/enroll', timeout=(10, 10),
+                             allow_redirects=False, stream=True) as response:
+                # The enrollment handler rejects GET before reading or consuming a code.
+                if response.status_code != 400:
+                    raise ToolError('NETWORK_ROUTE_FAILED',
+                                    'Enrollment GET must return HTTP 400; check server routing and service availability')
+    except ToolError:
+        raise
+    except Exception as exc:
+        raise ToolError('NETWORK_CHECK_FAILED',
+                        f'Network check failed ({type(exc).__name__}); check runtime proxy and trusted CA configuration') from None
+    return {'reachable': True, 'enrollment_status': 400, 'proxy_enabled': bool(proxy_for(root)),
+            'websocket_verified': False}
 
 
 def enable_tools(path, names):

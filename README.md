@@ -10,10 +10,10 @@ Muse 按 [AGENTS.md](AGENTS.md) 安装、配对、托管 Connector、注册 hook
 
 ## 不再手动传长期密钥
 
-1. 在 Gaia Admin 创建 kind=muse 的工具执行节点，设置节点级允许的 agent。
+1. 在 Gaia Admin 创建 kind=muse 的工具执行节点。
 2. 填 channel-server 根地址与凭据有效天数，点击“生成一次性配对码”。页面给出可复制到 Muse 主对话的信息：地址、tenant_id、executor_id 和配对码。
 3. Muse 用 `pair` 向该 channel-server 兑换密钥，直接保存本机 `.env`（600 权限）。聊天和 Admin 都不显示长期密钥，不需要打开终端编辑它。
-4. Muse 发布候选工具目录后，在 Admin 核对摘要、schema、逐 agent/工具授权并批准。配对码只授权接入，不代替工具审批。
+4. Muse 发布候选工具目录后，在 Admin 核对摘要、schema，选择并批准向租户内所有 agent 开放的工具。配对码只授权接入，不代替工具审批。
 
 配对码 10 分钟有效，16 位随机 Base32 字符，数据库只存哈希；绑定指定租户/节点，一次成功即作废。重新生成使旧码失效，节点编辑/撤销也使待兑换码失效。兑换成功时轮换旧密钥并 fencing 旧连接；仅生成码不打断已有连接。凭据有效期由 Admin 决定，不由 Muse 自填。
 
@@ -38,11 +38,27 @@ cd gaia_muse_link
 .venv/bin/python -m muse_link run
 ```
 
-安装不自动连接、不自动启用工具。默认配置文件是运行目录 `.env`；所有命令支持前置 `--env-file /absolute/.env`，不读取父目录、不用环境变量覆盖。字段注释见 [.env.example](.env.example)。不要把真实 `.env` 上传聊天、Git 或 issue。
+安装不自动连接、不自动启用工具。节点身份、密钥及工具配置来自运行目录 `.env`；所有命令支持前置 `--env-file /absolute/.env`，不读取父目录、不用环境变量覆盖节点配置。网络代理与 CA 单独遵循下面的运行环境约定。字段注释见 [.env.example](.env.example)。不要把真实 `.env` 上传聊天、Git 或 issue。
 
 同一节点重配需要停止 Connector/核实 worker 并显式 `pair --replace`；保留本地工具和状态路径。不覆盖不同服务器/节点身份的配置。兑换超时或写盘失败可能已消费码，不自动重试，也不允许重复取回密钥；处理故障后从 Admin 获取新码。
 
 Linux 用户服务可用时，通过 `service-file` 生成不含凭据的 systemd unit，再由 systemctl --user 托管。其他环境使用 Muse 实际提供的持久进程管理。随后通过 Muse 的真实 hook 管理工具，每约 5 秒执行 `muse-hook.sh`，并把 [WORKER.md](WORKER.md) 提供给 worker。Connector 与 hook 两者都要运行。
+
+## 代理与可信 CA
+
+配对、Job 文件 HTTP 和 WSS 共用网络策略，自动采用运行环境的 `HTTPS_PROXY`、`HTTP_PROXY`、`ALL_PROXY` 与 `NO_PROXY`（支持小写，沿用 Requests 的选择和绕过规则）。WSS 按 HTTPS 选择代理，WS 按 HTTP 选择代理；不单独读取 `WS_PROXY` / `WSS_PROXY`，避免配对和长连接走不同出口。HTTP/HTTPS CONNECT 代理由现有 Requests 和 websockets 库处理。SOCKS 代理需要它们各自的可选依赖，当前安装不包含这些依赖。
+
+CA 使用顺序为 `REQUESTS_CA_BUNDLE` → `CURL_CA_BUNDLE` → `SSL_CERT_FILE` → Requests 自带的 CA bundle；HTTP、WSS 以及 HTTPS 代理连接均使用这个信任配置，始终检查证书与目标主机名。受控网络若使用自己的代理 CA，应由运行环境提供可信 CA 文件路径；不会自动信任下载的证书，不使用 `verify=False`。不读取 `.netrc`，避免把节点 Bearer 鉴权替换成其他服务的账号。
+
+环境已经提供代理与 CA 时，无需复制或展示它们的值，也无需先创建 `.env`。配对前运行：
+
+```bash
+.venv/bin/python -m muse_link network-check --server https://your-channel-server
+```
+
+此命令只向配对路由发送无凭据 GET，预期 HTTP 400；不读取节点 `.env`、不使用/消费配对码、不跟随重定向。仅输出是否可达、状态码和是否使用代理，不显示代理地址、认证信息、证书路径或响应正文。成功只证明 HTTPS 和配对路由可达，WSS 须在启动 Connector 后验收。排障命令不要把 curl 的退出码用管道、`head` 或 `|| echo` 掩盖成成功。
+
+后台 Connector 必须获得与配对进程相同的网络环境。Muse 托管进程使用平台提供的代理/CA；systemd 用户服务不保证继承当前 shell 环境，应通过该环境既有的私密服务配置机制提供这些标准变量，不能把代理密钥写进生成的 unit、命令参数或仓库。没有代理时直连；`NO_PROXY` 命中的地址直连。网络或证书出错时保留错误状态，不自动回退成不校验证书或明文 HTTP。
 
 ## 四种工具
 
@@ -55,7 +71,7 @@ Linux 用户服务可用时，通过 `service-file` 生成不含凭据的 system
 
 参数/结果契约在 `muse_link/schemas/`。文档提取最多 50 页/64,000 字符，部分读取须披露；纯文本解析上限 2MiB。PDF 在限时子进程解析，非 macOS 有地址空间限制；macOS 不保证硬内存上限。文件传输每文件最多 100MiB、每任务输入/输出各最多 20 个。
 
-工具目录不等于能力验收，Python 测试/图片格式校验不等于 Muse 模型/视觉成功。真实环境逐项演练，先给测试 agent 最小授权，跑完整任务后再扩大权限。`tools --enable` 只修改本地候选目录，不能授予任何调用方权限。
+工具目录不等于能力验收，Python 测试/图片格式校验不等于 Muse 模型/视觉成功。真实环境逐项演练，先批准最小工具范围，跑完整任务后再扩大范围；批准后同一租户的所有 agent 均可调用。`tools --enable` 只修改本地候选目录，不能代替 Admin 审批。
 
 ## 连接和恢复
 

@@ -1,8 +1,11 @@
 import json
+import contextlib
+import io
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from muse_link.catalog import Catalog
 from muse_link.store import Store
@@ -10,6 +13,19 @@ from muse_link import workflows
 
 
 class CLITests(unittest.TestCase):
+    def test_network_check_does_not_load_node_configuration(self):
+        from muse_link.__main__ import main
+        result = {'reachable': True, 'enrollment_status': 400, 'proxy_enabled': True, 'websocket_verified': False}
+        out = io.StringIO()
+        with patch.object(sys, 'argv', ['muse_link', '--env-file', '/missing/private/.env',
+                                       'network-check', '--server', 'https://channel.invalid']), \
+                patch('muse_link.setup.check_network', return_value=result) as check, \
+                patch('muse_link.config.Config.load') as load, contextlib.redirect_stdout(out):
+            main()
+        check.assert_called_once_with('https://channel.invalid')
+        load.assert_not_called()
+        self.assertEqual(json.loads(out.getvalue()), result)
+
     def test_claim_render_submit_retry_and_wrong_claim(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

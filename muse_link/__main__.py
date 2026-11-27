@@ -38,8 +38,14 @@ def main():
     p.add_argument('--tenant', required=True)
     p.add_argument('--executor', required=True)
     p.add_argument('--replace', action='store_true')
+    p = sub.add_parser('network-check', help='Check TLS and enrollment routing without credentials or pairing')
+    p.add_argument('--server', required=True)
     args = parser.parse_args()
     try:
+        if args.command == 'network-check':
+            from .setup import check_network
+            print(json.dumps(check_network(args.server)))
+            return
         if args.command == 'tools' and args.all:
             print(json.dumps(Catalog(NAMES).directory, ensure_ascii=False))
             return
